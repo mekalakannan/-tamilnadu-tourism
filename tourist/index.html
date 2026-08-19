@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>தமிழ்நாடு • Tamil Nadu Tourism Trail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:wght@500;600;700&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root{
+    --maroon:#6B1E23;
+    --maroon-deep:#4A1418;
+    --bronze:#B8863B;
+    --bronze-light:#D9B673;
+    --ivory:#F3E9D6;
+    --ivory-warm:#EBDEC4;
+    --ink:#221812;
+    --teal:#0F4C4C;
+    --teal-deep:#0A3535;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--ivory);
+    color:var(--ink);
+    font-family:'Karla', sans-serif;
+    line-height:1.5;
+  }
+  h1,h2,h3,.display{
+    font-family:'Marcellus', serif;
+    font-weight:400;
+    letter-spacing:0.01em;
+  }
+  .accent-serif{ font-family:'Cormorant Garamond', serif; font-weight:600; }
+
+  /* ---- kolam pattern (signature motif) ---- */
+  .kolam-divider{
+    height:34px;
+    width:100%;
+    background-image: radial-gradient(circle, var(--bronze) 1.6px, transparent 1.6px);
+    background-size: 22px 22px;
+    background-position: 0 center;
+    opacity:0.55;
+  }
+  .kolam-divider.dark{ background-image: radial-gradient(circle, var(--ivory-warm) 1.6px, transparent 1.6px); opacity:0.35;}
+
+  /* ---- header ---- */
+  header{
+    background: linear-gradient(180deg, var(--maroon-deep) 0%, var(--maroon) 100%);
+    color: var(--ivory);
+    position:relative;
+    overflow:hidden;
+  }
+  .header-inner{
+    max-width:1100px;
+    margin:0 auto;
+    padding: 56px 24px 44px;
+    position:relative;
+    z-index:2;
+  }
+  .eyebrow{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    color: var(--bronze-light);
+    font-size:1.05rem;
+    letter-spacing:0.04em;
+    margin-bottom:10px;
+  }
+  header h1{
+    font-size:clamp(2.1rem, 5vw, 3.4rem);
+    line-height:1.08;
+    max-width:720px;
+  }
+  header h1 span{ color: var(--bronze-light); }
+  header p.lede{
+    margin-top:16px;
+    max-width:560px;
+    color: #E9DCC4;
+    font-size:1.02rem;
+  }
+  .stat-row{
+    display:flex;
+    gap:32px;
+    margin-top:34px;
+    flex-wrap:wrap;
+  }
+  .stat-row div{ border-left:2px solid var(--bronze); padding-left:14px; }
+  .stat-num{ font-family:'Marcellus', serif; font-size:1.6rem; color:var(--bronze-light); }
+  .stat-label{ font-size:0.78rem; text-transform:uppercase; letter-spacing:0.08em; color:#CBB693; }
+
+  /* gopuram tiered decoration in header background */
+  .gopuram-tiers{
+    position:absolute; right:-40px; top:-20px; bottom:0; width:420px;
+    opacity:0.14; z-index:1; pointer-events:none;
+  }
+
+  /* ---- search & filter bar ---- */
+  .toolbar{
+    max-width:1100px;
+    margin: -28px auto 0;
+    padding: 0 24px;
+    position:relative;
+    z-index:3;
+  }
+  .toolbar-card{
+    background: var(--ivory);
+    border: 1px solid var(--bronze-light);
+    border-radius:2px;
+    padding:20px;
+    box-shadow: 0 18px 40px -18px rgba(74,20,24,0.35);
+  }
+  #searchInput{
+    width:100%;
+    padding:12px 14px;
+    font-family:'Karla',sans-serif;
+    font-size:1rem;
+    border:1px solid #C9B48C;
+    background:#fff;
+    border-radius:2px;
+    color:var(--ink);
+  }
+  #searchInput:focus{ outline:2px solid var(--maroon); outline-offset:1px; }
+  .filter-row{
+    display:flex;
+    gap:10px;
+    margin-top:14px;
+    flex-wrap:wrap;
+  }
+  .filter-btn{
+    font-family:'Karla', sans-serif;
+    font-weight:600;
+    font-size:0.85rem;
+    padding:9px 16px;
+    border:1px solid var(--maroon);
+    background:transparent;
+    color:var(--maroon);
+    border-radius:100px;
+    cursor:pointer;
+    transition: all 0.15s ease;
+  }
+  .filter-btn:hover{ background:#EBDEC4; }
+  .filter-btn.active{ background:var(--maroon); color:var(--ivory); }
+  .filter-btn:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+
+  /* ---- main layout ---- */
+  main{ max-width:1100px; margin:0 auto; padding: 40px 24px 80px; }
+  .section-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:8px;}
+  .section-head h2{ font-size:1.5rem; }
+  .count-tag{ font-family:'Cormorant Garamond',serif; font-style:italic; color:#8a6f4a; font-size:1.05rem;}
+
+  .layout-grid{
+    display:grid;
+    grid-template-columns: 1fr;
+    gap:28px;
+  }
+  @media(min-width:880px){
+    .layout-grid{ grid-template-columns: 1.05fr 1fr; align-items:start; }
+  }
+
+  #map{
+    width:100%;
+    height:420px;
+    border:1px solid var(--bronze-light);
+    filter: sepia(8%) saturate(92%);
+    position:sticky;
+    top:16px;
+  }
+
+  .card-list{
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    max-height:640px;
+    overflow-y:auto;
+    padding-right:4px;
+  }
+  .card-list::-webkit-scrollbar{ width:6px; }
+  .card-list::-webkit-scrollbar-thumb{ background:var(--bronze-light); border-radius:4px; }
+
+  .dest-card{
+    background:#fff;
+    border:1px solid #E1D3B0;
+    border-top:4px solid var(--bronze);
+    padding:18px 20px 20px;
+    cursor:pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .dest-card:hover, .dest-card.selected{
+    border-top-color: var(--maroon);
+    box-shadow: 0 12px 28px -16px rgba(74,20,24,0.4);
+    transform: translateY(-2px);
+  }
+  .dest-card:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+  .dest-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .dest-name{ font-family:'Marcellus',serif; font-size:1.2rem; color:var(--maroon-deep); }
+  .dest-category{
+    font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em;
+    color:var(--teal); font-weight:700; margin-top:3px;
+  }
+  .rating-pill{
+    font-family:'Cormorant Garamond',serif; font-weight:700; font-size:0.95rem;
+    color:var(--bronze); white-space:nowrap;
+  }
+  .dest-detail{ margin-top:12px; font-size:0.88rem; }
+  .dest-detail div{ margin-bottom:6px; }
+  .dest-detail b{ color:var(--maroon); font-weight:700; }
+
+  /* ---- booking section ---- */
+  .book-section{
+    margin-top:64px;
+    background: var(--teal-deep);
+    color: var(--ivory);
+    padding: 44px 32px;
+    position:relative;
+  }
+  .book-inner{ max-width:640px; margin:0 auto; }
+  .book-section h2{ color:var(--ivory); font-size:1.7rem; }
+  .book-section p{ color:#BFD8D3; margin-top:8px; margin-bottom:26px; font-size:0.95rem; }
+  .form-row{ margin-bottom:16px; }
+  .form-row label{
+    display:block; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.07em;
+    margin-bottom:6px; color:var(--bronze-light);
+  }
+  .form-row input, .form-row select{
+    width:100%;
+    padding:11px 12px;
+    background:#0F4C4C;
+    border:1px solid #2E6C6A;
+    color:var(--ivory);
+    font-family:'Karla',sans-serif;
+    font-size:0.95rem;
+    border-radius:2px;
+  }
+  .form-row input::placeholder{ color:#8fb5b1; }
+  .form-row input:focus, .form-row select:focus{ outline:2px solid var(--bronze-light); outline-offset:1px; }
+  .submit-btn{
+    width:100%;
+    padding:14px;
+    background: var(--bronze);
+    color: var(--maroon-deep);
+    border:none;
+    font-family:'Marcellus',serif;
+    font-size:1.02rem;
+    cursor:pointer;
+    letter-spacing:0.02em;
+    transition: background 0.15s ease;
+  }
+  .submit-btn:hover{ background:var(--bronze-light); }
+  .submit-btn:focus-visible{ outline:2px solid var(--ivory); outline-offset:2px; }
+  .confirm-msg{
+    margin-top:16px;
+    padding:14px 16px;
+    background: #16605C;
+    border-left:3px solid var(--bronze-light);
+    font-size:0.9rem;
+    display:none;
+  }
+  .confirm-msg.show{ display:block; }
+
+  footer{
+    text-align:center;
+    padding:26px 24px 40px;
+    font-size:0.8rem;
+    color:#8a6f4a;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; scroll-behavior:auto !important; }
+  }
+
+  .visually-hidden{
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="gopuram-tiers" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g fill="none" stroke="#F3E9D6" stroke-width="2">
+      <path d="M60 500 L60 380 L340 380 L340 500"/>
+      <path d="M40 380 L360 380 L340 320 L60 320 Z"/>
+      <path d="M70 320 L330 320 L310 265 L90 265 Z"/>
+      <path d="M100 265 L300 265 L280 215 L120 215 Z"/>
+      <path d="M130 215 L270 215 L250 170 L150 170 Z"/>
+      <path d="M160 170 L240 170 L200 110 Z"/>
+      <circle cx="200" cy="90" r="14"/>
+    </g>
+  </svg>
+  <div class="header-inner">
+    <div class="eyebrow">தமிழகம் சுற்றுலா • a trail through Tamil Nadu</div>
+    <h1>Eighteen doorways into <span>Tamil Nadu</span></h1>
+    <p class="lede">From temple gopurams carved nine centuries ago to hill-station mist and the meeting of three seas — pick a place, trace it on the map, and register your visit.</p>
+    <div class="stat-row">
+      <div><div class="stat-num">18+</div><div class="stat-label">Destinations</div></div>
+      <div><div class="stat-num">5</div><div class="stat-label">Landscape Types</div></div>
+      <div><div class="stat-num">2,000&nbsp;yrs</div><div class="stat-label">Of Living Heritage</div></div>
+    </div>
+  </div>
+</header>
+<div class="kolam-divider dark"></div>
+
+<div class="toolbar">
+  <div class="toolbar-card">
+    <label for="searchInput" class="visually-hidden">Search destinations</label>
+    <input type="text" id="searchInput" placeholder="Search places — Ooty, Rameswaram, Madurai, Chettinad…" autocomplete="off">
+    <div class="filter-row" id="filterRow"></div>
+  </div>
+</div>
+
+<main>
+  <div class="section-head">
+    <h2>Explore the map</h2>
+    <span class="count-tag" id="countTag">18 places</span>
+  </div>
+  <div class="layout-grid">
+    <div id="map" role="application" aria-label="Map of Tamil Nadu tourist destinations"></div>
+    <div class="card-list" id="cardList"></div>
+  </div>
+</main>
+
+<div class="kolam-divider"></div>
+
+<section class="book-section" id="bookSection">
+  <div class="book-inner">
+    <h2>Register your trip</h2>
+    <p>Tell us where you're headed — we'll hold the details, no account needed.</p>
+    <form id="bookingForm">
+      <div class="form-row">
+        <label for="fullName">Full name</label>
+        <input type="text" id="fullName" placeholder="Enter your name" required>
+      </div>
+      <div class="form-row">
+        <label for="email">Email address</label>
+        <input type="email" id="email" placeholder="you@example.com" required>
+      </div>
+      <div class="form-row">
+        <label for="destSelect">Destination</label>
+        <select id="destSelect" required>
+          <option value="" disabled selected>Choose a destination</option>
+        </select>
+      </div>
+      <button type="submit" class="submit-btn">Register tour</button>
+    </form>
+    <div class="confirm-msg" id="confirmMsg"></div>
+  </div>
+</section>
+
+<footer>
+  Tamil Nadu Tourism Trail — a fan-made explorer. Data shown is illustrative.
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const destinations = [
+  {name:"Chennai", cat:"Coastal & Metro", lat:13.0827, lng:80.2707, attractions:"Marina Beach, Kapaleeshwarar Temple, Fort St. George, Santhome Cathedral", food:"Filter coffee, Pattanam pakoda, Madras fish curry", festival:"Margazhi Music Season, Chennai Coastal Carnival (Dec–Jan)", rating:4.6},
+  {name:"Mahabalipuram", cat:"Heritage & Temples", lat:12.6208, lng:80.1982, attractions:"Shore Temple, Five Rathas, Arjuna's Penance", food:"Fresh seafood, coconut rice", festival:"Mamallapuram Dance Festival (Dec–Jan)", rating:4.7},
+  {name:"Pondicherry Border (Villupuram)", cat:"Heritage & Temples", lat:11.9401, lng:79.4861, attractions:"French Quarter access, Auroville nearby, colonial churches", food:"Baguette, Franco-Tamil fusion, filter coffee", festival:"Bastille Day (Jul)", rating:4.5},
+  {name:"Kanchipuram", cat:"Heritage & Temples", lat:12.8342, lng:79.7036, attractions:"Kailasanathar Temple, Ekambareswarar Temple, silk weaving villages", food:"Kanchipuram idli, filter coffee", festival:"Panguni Brahmotsavam", rating:4.5},
+  {name:"Vellore", cat:"Heritage & Temples", lat:12.9165, lng:79.1325, attractions:"Vellore Fort, Golden Temple (Sripuram), Jalakandeswarar Temple", food:"Vellore biryani, karuveppilai sadam", festival:"Fort Festival", rating:4.4},
+  {name:"Thanjavur", cat:"Heritage & Temples", lat:10.7870, lng:79.1378, attractions:"Brihadeeswarar Temple (UNESCO), Saraswathi Mahal Library, Thanjavur art plates", food:"Thanjavur thali, sweet pongal", festival:"Natyanjali Dance Festival", rating:4.8},
+  {name:"Kumbakonam", cat:"Heritage & Temples", lat:10.9601, lng:79.3788, attractions:"Mahamaham Tank, Adi Kumbeswarar Temple, bronze casting workshops", food:"Kumbakonam degree coffee, kovil paal", festival:"Mahamaham Festival (every 12 yrs)", rating:4.5},
+  {name:"Tiruchirappalli (Trichy)", cat:"Heritage & Temples", lat:10.7905, lng:78.7047, attractions:"Rockfort Temple, Sri Ranganathaswamy Temple, Kallanai Dam", food:"Trichy biryani, jigarthanda", festival:"Chithirai Festival", rating:4.6},
+  {name:"Madurai", cat:"Heritage & Temples", lat:9.9252, lng:78.1198, attractions:"Meenakshi Amman Temple, Thirumalai Nayakkar Mahal, Gandhi Museum", food:"Jigarthanda, Madurai idli, kari dosai", festival:"Chithirai Thiruvizha (Apr–May)", rating:4.9},
+  {name:"Rameswaram", cat:"Coastal & Beaches", lat:9.2876, lng:79.3129, attractions:"Ramanathaswamy Temple, Pamban Bridge, Dhanushkodi ghost town", food:"Temple prasadam, seafood thali", festival:"Maha Shivaratri", rating:4.7},
+  {name:"Kanyakumari", cat:"Coastal & Beaches", lat:8.0883, lng:77.5385, attractions:"Vivekananda Rock Memorial, Thiruvalluvar Statue, triple-sea sunset point", food:"Kanyakumari fish fry, banana chips", festival:"Chithirai Vishu", rating:4.7},
+  {name:"Velankanni", cat:"Coastal & Beaches", lat:10.6810, lng:79.8420, attractions:"Basilica of Our Lady of Good Health, beachfront promenade", food:"Coastal Tamil-Christian cuisine, seafood", festival:"Velankanni Festival (Aug–Sep)", rating:4.6},
+  {name:"Tuticorin (Thoothukudi)", cat:"Coastal & Beaches", lat:8.7642, lng:78.1348, attractions:"Pearl fishing heritage, Our Lady of Snows Basilica", food:"Macaroni, parotta-salna, pearl-city seafood", festival:"Thoothukudi Port Festival", rating:4.2},
+  {name:"Udhagamandalam (Ooty)", cat:"Hill Stations", lat:11.4064, lng:76.6932, attractions:"Nilgiri Mountain Railway, Botanical Gardens, Doddabetta Peak", food:"Homemade chocolate, hot bajji, Nilgiri tea", festival:"Ooty Summer Festival (May)", rating:4.6},
+  {name:"Kodaikanal", cat:"Hill Stations", lat:10.2381, lng:77.4892, attractions:"Kodai Lake, Coaker's Walk, Pillar Rocks", food:"Homemade plum cake, eucalyptus oil bazaar snacks", festival:"Kodaikanal Summer Festival (May)", rating:4.6},
+  {name:"Yercaud", cat:"Hill Stations", lat:11.7753, lng:78.2088, attractions:"Yercaud Lake, coffee estates, Killiyur Falls", food:"Estate coffee, orange candy", festival:"Summer Festival (May)", rating:4.4},
+  {name:"Coonoor", cat:"Hill Stations", lat:11.3530, lng:76.7959, attractions:"Sim's Park, Lamb's Rock, tea estates", food:"Nilgiri tea, homemade cheese", festival:"Tea & Tourism Festival", rating:4.5},
+  {name:"Coimbatore", cat:"Nature & Waterfalls", lat:11.0168, lng:76.9558, attractions:"Marudamalai Temple, VOC Park, gateway to Western Ghats", food:"Kongunadu cuisine, Coimbatore-style kadalai curry", festival:"Golden Jubilee cultural week", rating:4.5},
+  {name:"Hogenakkal", cat:"Nature & Waterfalls", lat:12.1188, lng:77.7772, attractions:"Cauvery waterfalls, coracle rides, natural oil massage", food:"River fish fry, riverside stalls", festival:"Cauvery boat rides season (Aug–Nov)", rating:4.3},
+  {name:"Courtallam (Kutralam)", cat:"Nature & Waterfalls", lat:8.9333, lng:77.2667, attractions:"Main Falls, Five Falls, Old Courtallam Falls", food:"Traditional Tirunelveli halwa nearby", festival:"Saral (Aug–Oct) monsoon falls season", rating:4.4}
+];
+
+const categories = ["All Places","Hill Stations","Heritage & Temples","Coastal & Beaches","Nature & Waterfalls"];
+let activeCategory = "All Places";
+let searchTerm = "";
+let selectedIndex = null;
+
+// -- Filter chips --
+const filterRow = document.getElementById('filterRow');
+categories.forEach(cat=>{
+  const btn = document.createElement('button');
+  btn.className = 'filter-btn' + (cat===activeCategory ? ' active' : '');
+  btn.textContent = cat;
+  btn.addEventListener('click', ()=>{ activeCategory = cat; render(); });
+  filterRow.appendChild(btn);
+});
+
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  searchTerm = e.target.value.trim().toLowerCase();
+  render();
+});
+
+// -- Map setup --
+const map = L.map('map', { scrollWheelZoom:false }).setView([10.9, 78.5], 6.6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const bronzeIcon = L.divIcon({
+  className: '',
+  html: '<div style="width:14px;height:14px;border-radius:50%;background:#B8863B;border:2px solid #4A1418;box-shadow:0 0 0 3px rgba(107,30,35,0.15);"></div>',
+  iconSize:[14,14], iconAnchor:[7,7]
+});
+const maroonIcon = L.divIcon({
+  className: '',
+  html: '<div style="width:18px;height:18px;border-radius:50%;background:#6B1E23;border:2px solid #F3E9D6;box-shadow:0 0 0 4px rgba(107,30,35,0.25);"></div>',
+  iconSize:[18,18], iconAnchor:[9,9]
+});
+
+let markers = [];
+
+function buildMarkers(list){
+  markers.forEach(m=>map.removeLayer(m));
+  markers = [];
+  list.forEach(d=>{
+    const marker = L.marker([d.lat,d.lng], {icon: bronzeIcon}).addTo(map);
+    marker.bindTooltip(d.name, {direction:'top', offset:[0,-8]});
+    marker.on('click', ()=>{ selectedIndex = destinations.indexOf(d); render(); scrollCardIntoView(d.name); });
+    marker._destName = d.name;
+    markers.push(marker);
+  });
+}
+
+function scrollCardIntoView(name){
+  const el = document.querySelector('[data-name="'+CSS.escape(name)+'"]');
+  if(el) el.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+
+// -- Booking select --
+const destSelect = document.getElementById('destSelect');
+destinations.forEach(d=>{
+  const opt = document.createElement('option');
+  opt.value = d.name;
+  opt.textContent = d.name;
+  destSelect.appendChild(opt);
+});
+
+document.getElementById('bookingForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const name = document.getElementById('fullName').value.trim();
+  const dest = destSelect.value;
+  const msg = document.getElementById('confirmMsg');
+  msg.textContent = `Registered, ${name}! Your trip to ${dest} has been noted — a confirmation would normally follow by email.`;
+  msg.classList.add('show');
+  e.target.reset();
+});
+
+// -- Card list & render --
+const cardList = document.getElementById('cardList');
+const countTag = document.getElementById('countTag');
+
+function getFiltered(){
+  return destinations.filter(d=>{
+    const matchesCat = activeCategory === "All Places" || d.cat === activeCategory;
+    const matchesSearch = !searchTerm || d.name.toLowerCase().includes(searchTerm) || d.attractions.toLowerCase().includes(searchTerm);
+    return matchesCat && matchesSearch;
+  });
+}
+
+function render(){
+  document.querySelectorAll('.filter-btn').forEach(b=>{
+    b.classList.toggle('active', b.textContent === activeCategory);
+  });
+
+  const filtered = getFiltered();
+  countTag.textContent = filtered.length + (filtered.length===1 ? ' place' : ' places');
+
+  cardList.innerHTML = '';
+  filtered.forEach(d=>{
+    const card = document.createElement('article');
+    card.className = 'dest-card' + (selectedIndex!==null && destinations[selectedIndex]===d ? ' selected' : '');
+    card.tabIndex = 0;
+    card.setAttribute('data-name', d.name);
+    card.innerHTML = `
+      <div class="dest-top">
+        <div>
+          <div class="dest-name">${d.name}</div>
+          <div class="dest-category">${d.cat}</div>
+        </div>
+        <div class="rating-pill">★ ${d.rating.toFixed(1)}</div>
+      </div>
+      <div class="dest-detail">
+        <div><b>Attractions:</b> ${d.attractions}</div>
+        <div><b>Delicacies:</b> ${d.food}</div>
+        <div><b>Best time:</b> ${d.festival}</div>
+      </div>
+    `;
+    const focusPlace = ()=>{
+      map.setView([d.lat,d.lng], 10, {animate:true});
+      const marker = markers.find(m=>m._destName===d.name);
+      if(marker) marker.openTooltip();
+      selectedIndex = destinations.indexOf(d);
+      render();
+    };
+    card.addEventListener('click', focusPlace);
+    card.addEventListener('keypress', (e)=>{ if(e.key==='Enter') focusPlace(); });
+    cardList.appendChild(card);
+  });
+
+  buildMarkers(filtered);
+}
+
+render();
+</script>
+</body>
+</html>
